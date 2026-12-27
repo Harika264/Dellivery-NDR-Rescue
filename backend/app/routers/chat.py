@@ -6,8 +6,9 @@ from sqlalchemy.orm import Session
 
 from app.agent.orchestrator import handle_customer_message, start_conversation
 from app.config import get_settings
+from app.auth import get_optional_user
 from app.database import get_db
-from app.models import Conversation, Shipment
+from app.models import Conversation, Shipment, User
 from app.schemas import (
     CustomerChatMessageRequest,
     CustomerChatStartRequest,
@@ -17,6 +18,12 @@ from app.schemas import (
 from app.tms_client import TMSClient
 
 router = APIRouter(prefix="/api/chat", tags=["customer-chat"])
+
+
+def _check_access(ship: Shipment, user: User | None) -> None:
+    """Anonymous visitors may only use demo shipments; real TMS data needs a staff login."""
+    if user is None and ship.data_source != "demo":
+        raise HTTPException(status_code=404, detail="Shipment not found")
 
 
 def _to_state(conv: Conversation, ship: Shipment) -> CustomerChatStateOut:
@@ -51,11 +58,16 @@ def _to_state(conv: Conversation, ship: Shipment) -> CustomerChatStateOut:
 
 
 @router.get("/available-shipments")
-def list_available_chat_shipments(db: Session = Depends(get_db)) -> list[dict]:
+def list_available_chat_shipments(
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> list[dict]:
     """Safe list of non-opted-out shipments so judges/users can launch the customer chat view."""
+    query = db.query(Shipment)
+    if user is None:
+        query = query.filter(Shipment.data_source == "demo")
     rows = (
-        db.query(Shipment)
-        .filter(Shipment.opt_out.is_(False))
+        query.filter(Shipment.opt_out.is_(False))
         .order_by(desc(Shipment.created_at))
         .limit(20)
         .all()
@@ -78,21 +90,19 @@ def list_available_chat_shipments(db: Session = Depends(get_db)) -> list[dict]:
 def start_customer_chat(
     body: CustomerChatStartRequest,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> CustomerChatStateOut:
     ship: Shipment | None = None
     if body.awb:
         ship = db.get(Shipment, body.awb)
     else:
-        ship = (
-            db.query(Shipment)
-            .filter(Shipment.status == "open", Shipment.opt_out.is_(False))
-            .order_by(desc(Shipment.created_at))
-            .first()
-        )
-        if ship is None:
-            ship = db.query(Shipment).filter(Shipment.opt_out.is_(False)).first()
+        base = db.query(Shipment).filter(Shipment.opt_out.is_(False))
+        if user is None:
+            base = base.filter(Shipment.data_source == "demo")
+        ship = base.filter(Shipment.status == "open").order_by(desc(Shipment.created_at)).first() or base.first()
     if not ship:
         raise HTTPException(status_code=404, detail="No shipment available to start chat")
+    _check_access(ship, user)
     if ship.opt_out:
         raise HTTPException(status_code=409, detail="Customer has opted out of messages.")
 
@@ -102,13 +112,18 @@ def start_customer_chat(
 
 
 @router.get("/{conversation_id}", response_model=CustomerChatStateOut)
-def get_customer_chat(conversation_id: str, db: Session = Depends(get_db)) -> CustomerChatStateOut:
+def get_customer_chat(
+    conversation_id: str,
+    db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
+) -> CustomerChatStateOut:
     conv = db.get(Conversation, conversation_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
     ship = db.get(Shipment, conv.shipment_awb)
     if not ship:
         raise HTTPException(status_code=404, detail="Shipment not found")
+    _check_access(ship, user)
     return _to_state(conv, ship)
 
 
@@ -117,6 +132,7 @@ async def send_customer_chat_message(
     conversation_id: str,
     body: CustomerChatMessageRequest,
     db: Session = Depends(get_db),
+    user: User | None = Depends(get_optional_user),
 ) -> CustomerChatStateOut:
     conv = db.get(Conversation, conversation_id)
     if not conv:
@@ -124,6 +140,7 @@ async def send_customer_chat_message(
     ship = db.get(Shipment, conv.shipment_awb)
     if not ship:
         raise HTTPException(status_code=404, detail="Shipment not found")
+    _check_access(ship, user)
 
     settings = get_settings()
     tms_client = TMSClient(api_key=settings.TMS_API_KEY) if (settings.TMS_API_KEY and ship.data_source == "tms") else None

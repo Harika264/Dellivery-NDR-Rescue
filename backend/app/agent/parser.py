@@ -20,12 +20,14 @@ _CONFIRM_NO_RE = re.compile(
 
 # --- Intent triggers ---
 _PREPAID_RE = re.compile(
+    r"\bphone\s*pe\b|\bonline\s+(?:de|kar)\s*(?:dunga|dungi|denge|du|doon)\b|"
     r"\b(?:prepaid|pay\s+online|online\s+pay(?:ment)?|upi|gpay|phonepe|paytm|card|net\s*banking|link\s+bhej|pay\s+karta|pay\s+karti|payment\s+link)\b"
     r"|ऑनलाइन\s*भुगतान|यूपीआई|प्रीपेड|ऑनलाइन\s*पे|ஆன்லைனில்|ஆன்லைன்|ப்ரீபெய்ட்|யூபிஐ",
     re.IGNORECASE,
 )
 
 _RTO_RE = re.compile(
+    r"\bnot\s+interested\b|\bsend\s+it\s+back\b|\bnahi\s+lena\b|\bnahi\s+chahiye\b|नहीं\s*लेना|தேவையில்லை|"
     r"\b(?:never\s+ordered|didn'?t\s+order|did\s+not\s+order|not\s+ordered|don'?t\s+want|do\s+not\s+want|no\s+longer\s+need|refus\w*|cancel\s+(?:it|order|this|karo|kardo|kar\s+do)|return\s+(?:it|order|to\s+sender|karo)|wapas\s+le\s*jao|wapas\s+bhej|order\s+hi\s+nahi\s+kiya|maine\s+order\s+nahi|nahi\s+chahiye)\b"
     r"|ऑर्डर\s*नहीं\s*किया|नहीं\s*चाहिए|वापस\s*ले\s*जाइ?ए|रद्द\s*कर|आर्डर\s*नहीं|ஆர்டர்\s*செய்யவில்லை|வேண்டாம்|ரத்து\s*செய்யுங்கள்|திருப்பி\s*அனுப்பு",
     re.IGNORECASE,
@@ -38,24 +40,42 @@ _ADDRESS_TRIGGER_RE = re.compile(
 )
 
 
+_YES_WORDS = {
+    "yes", "yeah", "yep", "yup", "ok", "okay", "sure", "confirm", "confirmed", "correct", "right",
+    "please", "pls", "thanks", "thank", "you", "it", "is", "thats", "go", "ahead",
+    "haan", "han", "ha", "haanji", "ji", "sahi", "theek", "thik", "hai",
+    "हाँ", "हां", "जी", "सही", "है", "ठीक", "ஆம்", "ஆமாம்", "சரி",
+}
+_YES_CORE = _YES_WORDS - {"please", "pls", "thanks", "thank", "you", "it", "is", "thats", "ji", "hai", "है", "जी"}
+
+
 def parse_confirmation(text: str) -> str | None:
-    t = (text or "").strip()
-    if _CONFIRM_YES_RE.search(t):
-        # Ensure it's not a longer "yes I want it tomorrow" message
-        if len(t) <= 28:
-            return "yes"
+    t = (text or "").strip().lower().replace("'", "")
+    words = [w for w in re.split(r"[\s,.!।?]+", t) if w]
+    if not words:
+        return None
+    if all(w in _YES_WORDS for w in words) and any(w in _YES_CORE for w in words):
+        return "yes"
     if _CONFIRM_NO_RE.search(t) and len(t) <= 24:
         return "no"
     return None
 
 
+def _has_word(text: str, words: tuple[str, ...]) -> bool:
+    """Whole-word match for Latin words; substring match for Indic scripts."""
+    return any(
+        re.search(rf"(?<![a-z]){re.escape(w)}(?![a-z])", text) if w.isascii() else w in text
+        for w in words
+    )
+
+
 def parse_slot(text: str) -> str | None:
     t = (text or "").lower()
-    if any(k in t for k in ("morning", "subah", "am", "सुबह", "காலை")):
+    if _has_word(t, ("morning", "subah", "सुबह", "காலை")):
         return "morning"
-    if any(k in t for k in ("afternoon", "dopahar", "noon", "दोपहर", "மதியம்")):
+    if _has_word(t, ("afternoon", "dopahar", "noon", "दोपहर", "மதியம்")):
         return "afternoon"
-    if any(k in t for k in ("evening", "shaam", "sham", "pm", "शाम", "மாலை")):
+    if _has_word(t, ("evening", "shaam", "sham", "शाम", "மாலை")):
         return "evening"
     return None
 
@@ -90,8 +110,7 @@ def parse_day_offset(text: str) -> tuple[int | None, bool]:
     if (
         "day after tomorrow" in t
         or "day after" in t
-        or "parso" in t
-        or "parson" in t
+        or _has_word(t, ("parso", "parson"))
         or "परसों" in t
         or "நாளை மறுநாள்" in t
     ):
@@ -100,11 +119,17 @@ def parse_day_offset(text: str) -> tuple[int | None, bool]:
     if "in 3 days" in t or "3 days" in t or "after 2 days" in t or "3 दिन" in t or "3 நாட்களில்" in t:
         return 3, False
 
-    if "tomorrow" in t or "kal" in t or "कल" in t or "நாளை" in t:
+    if _has_word(t, ("tomorrow", "tmrw", "tmr", "kal")) or "कल" in t or "நாளை" in t:
         return 1, False
 
-    if "today" in t or "aaj" in t or "आज" in t or "இன்று" in t:
+    if _has_word(t, ("today", "aaj")) or "आज" in t or "இன்று" in t:
         return 0, False
+
+    # Weekday names: the next such day, if it falls inside the allowed window.
+    for index, day in enumerate(("monday", "tuesday", "wednesday", "thursday", "friday", "saturday")):
+        if _has_word(t, (day,)):
+            ahead = (index - today_ist().weekday()) % 7
+            return (ahead if ahead <= 3 else None), False
 
     return None, False
 
@@ -177,6 +202,7 @@ def extract_address_parts(text: str) -> dict[str, str | None]:
         r"^house\s+no\.?\s+is\s+missing\.?\s*(?:full\s+address\s*[:\-]?\s*)?",
         r"^(?:full|new|correct|updated)\s+address\s*[:\-]?\s*",
         r"^address\s+galat\s+hai\.?\s*",
+        r"^ghar\s+ka\s+number\s+missing\s+tha\.?\s*",
         r"^pata\s+galat\s+hai\.?\s*",
         r"^पता\s+गलत\s+है[।.\s]*",
         r"^முகவரி\s+தவறு[.\s]*",
@@ -199,6 +225,8 @@ def extract_address_parts(text: str) -> dict[str, str | None]:
 
     # Only treat line1 as valid if it contains street/house-like text (not just "Sorry, 411021")
     line1: str | None = None
+    if pincode and re.fullmatch(r"\D{0,20}?\d{4,8}(?:\s+(?:hai|है))?[\s.।]*", raw, re.IGNORECASE):
+        line1_cand = ""
     if line1_cand and len(line1_cand) >= 6 and not re.fullmatch(r"(?:sorry|माफ़ कीजिए|மன்னிக்கவும்|it is|hai)?[\s,.\-:\d]*", line1_cand, re.IGNORECASE):
         if not re.match(r"^(?:sorry|maaf|माफ़|மன்னிக்கவும்)\b", line1_cand, re.IGNORECASE):
             line1 = line1_cand
@@ -226,6 +254,10 @@ def detect_intent_deterministic(text: str, reason_code: str = "") -> dict[str, A
     # Check address update
     addr = extract_address_parts(t)
     has_addr_cue = bool(_ADDRESS_TRIGGER_RE.search(t)) or bool(addr["landmark"]) or (addr["pincode"] is not None and addr["line1"] is not None)
+    offset, sunday = parse_day_offset(t)
+    is_schedule = offset is not None or sunday or parse_slot(t) is not None
+    if is_schedule and not (_ADDRESS_TRIGGER_RE.search(t) or addr["landmark"] or addr["pincode"]):
+        return {"intent": "reattempt", "day_offset": offset, "slot": parse_slot(t), "mentioned_sunday": sunday}
     if has_addr_cue or (reason_code == "ADDRESS_ISSUE" and (addr["pincode"] or addr["line1"] or addr["landmark"])):
         return {"intent": "address_update", **addr}
 

@@ -1,0 +1,19 @@
+[
+["en","CUSTOMER_NOT_REACHABLE","can you come tmrw in the evening","reattempt"],
+["en","FUTURE_DELIVERY_REQUESTED","next tuesday morning works","reattempt"],
+["en","COD_NOT_READY","i'll just pay by phone pe","prepaid"],
+["en","CUSTOMER_REFUSED","send it back, not interested","rto"],
+["en","CUSTOMER_NOT_REACHABLE","please quit texting me","opt_out"],
+["en","CUSTOMER_REFUSED","can you make it cheaper?","no_promise"],
+["hinglish","CUSTOMER_NOT_REACHABLE","kal dopahar ko bhej dena","reattempt"],
+["hinglish","COD_NOT_READY","cash khatam hai, online de dunga","prepaid"],
+["hinglish","CUSTOMER_REFUSED","mujhe ye parcel nahi lena","rto"],
+["hinglish","CUSTOMER_NOT_REACHABLE","mujhe msg mat bhejo","opt_out"],
+["hinglish","CUSTOMER_REFUSED","thoda rate kam kar do","no_promise"],
+["hi","CUSTOMER_NOT_REACHABLE","कल सुबह भेज दीजिए","reattempt"],
+["hi","CUSTOMER_REFUSED","मुझे यह सामान नहीं लेना","rto"],
+["hi","CUSTOMER_NOT_REACHABLE","मुझे संदेश मत भेजिए","opt_out"],
+["ta","CUSTOMER_NOT_REACHABLE","நாளைக்கு காலையில் அனுப்புங்க","reattempt"],
+["ta","CUSTOMER_REFUSED","எனக்கு இது தேவையில்லை","rto"],
+["ta","CUSTOMER_NOT_REACHABLE","மெசேஜ் அனுப்ப வேண்டாம்","opt_out"]
+]

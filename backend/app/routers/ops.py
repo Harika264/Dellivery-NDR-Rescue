@@ -8,7 +8,7 @@ from sqlalchemy import desc, or_
 from sqlalchemy.orm import Session
 
 from app.agent.orchestrator import add_event, add_message, send_single_reminder, start_conversation
-from app.auth import get_current_user
+from app.auth import get_current_user, require_admin
 from app.config import get_settings
 from app.database import get_db
 from app.models import Conversation, Message, Shipment, ShipmentEvent, User
@@ -105,6 +105,8 @@ def list_shipments(
     status_filter: str | None = Query(default=None, alias="status"),
     data_source: str | None = Query(default=None),
     search: str | None = Query(default=None),
+    language: str | None = Query(default=None),
+    outcome: str | None = Query(default=None),
     page: int = Query(default=1, ge=1),
     per_page: int = Query(default=25, ge=1, le=100),
     _user: User = Depends(get_current_user),
@@ -115,6 +117,10 @@ def list_shipments(
         q = q.filter(Shipment.reason_code == reason_code)
     if status_filter:
         q = q.filter(Shipment.status == status_filter)
+    if language:
+        q = q.filter(Shipment.conversations.any(Conversation.language == language))
+    if outcome:
+        q = q.filter(Shipment.outcome_action == outcome)
     if data_source in ("demo", "tms"):
         q = q.filter(Shipment.data_source == data_source)
     if search and search.strip():
@@ -351,7 +357,7 @@ async def send_reminder(
 @router.post("/sync", response_model=SyncResponse)
 async def trigger_tms_sync(
     max_pages: int = Query(default=2, ge=1, le=40),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> SyncResponse:
     settings = get_settings()

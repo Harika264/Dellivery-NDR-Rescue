@@ -174,3 +174,10 @@ class AIUsageLog(Base):
     prompt_sha256: Mapped[str] = mapped_column(String(64), default="", nullable=False)
     pii_masked: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class BrandConfig(Base):
+    __tablename__ = "brand_configs"
+
+    brand: Mapped[str] = mapped_column(String(128), primary_key=True)
+    config_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)

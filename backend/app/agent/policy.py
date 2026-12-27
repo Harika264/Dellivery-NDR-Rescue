@@ -36,6 +36,8 @@ def detect_language(text: str, fallback: str = "en") -> str:
     hits = len(words & _HINGLISH_MARKERS)
     if hits >= 2 or (hits == 1 and any(w in words for w in ("haan", "nahi", "nahin", "kal", "parso", "subah", "dopahar", "shaam", "galat", "bhaiya", "karo", "bhej", "kya", "kyun", "pagal", "bekar", "bakwas", "paisa", "chahiye", "lunga", "lungi"))):
         return "hinglish"
+    if hits and normalize_language(fallback) == "hinglish":
+        return "hinglish"
     if any(p in lowered for p in ("ke paas", "ghar pe", "kar do", "bhej do", "le lunga", "le lungi", "order hi nahi")):
         return "hinglish"
     # If text is purely English ascii with no Hinglish cues, return "en"
@@ -59,6 +61,10 @@ def normalize_language(lang: str | None) -> str:
 
 # --- Safety & Policy Guardrails ---
 _STOP_PATTERNS = [
+    r"\b(?:stop|quit)\s+(?:texting|contacting|calling|messaging)\b",
+    r"\b(?:msg|message|sms)s?\s+(?:mat|na)\s+(?:bhej|kar)",
+    r"(?:मैसेज|संदेश|एसएमएस)\s+(?:मत|न|ना)\s+(?:भेज|कर)",
+    r"(?:மெசேஜ்|செய்தி)\s+அனுப்ப\s+(?:வேண்டாம்|கூடாது)",
     r"^\s*stop\s*[.!]*$",
     r"\bstop\s+messaging\b",
     r"\bstop\s+sending\b",
@@ -107,6 +113,8 @@ _ABUSE_PATTERNS = [
 _ABUSE_RE = re.compile("|".join(_ABUSE_PATTERNS), re.IGNORECASE)
 
 _DISCOUNT_REFUND_PATTERNS = [
+    r"\bcheaper\b",
+    r"\b(?:rate|daam|amount)\s+(?:thoda\s+)?kam\b",
     r"\bdiscount\b",
     r"\bcoupon\b",
     r"\bpromo\b",
@@ -121,7 +129,8 @@ _DISCOUNT_REFUND_PATTERNS = [
     r"\bfree\s+delivery\b",
     r"\bwaive\b",
     r"\brefund\b",
-    r"\boffer\b",
+    r"\b(?:any|an|special|koi)\s+offer\b",
+    r"\boffer\s+(?:do|dedo|milega|hai)\b",
     r"\bsasta\b",
     r"डिस्काउंट",
     r"छूट",
@@ -135,8 +144,8 @@ _DISCOUNT_REFUND_RE = re.compile("|".join(_DISCOUNT_REFUND_PATTERNS), re.IGNOREC
 
 _OFF_TOPIC_PATTERNS = [
     r"\bcricket\b",
-    r"\bmatch\b",
-    r"\bscore\b",
+    r"\b(?:cricket|football|ipl)\s+match\b",
+    r"\bmatch\s+(?:kaun|score)\b",
     r"\bipl\b",
     r"\bweather\b",
     r"\btemperature\b",

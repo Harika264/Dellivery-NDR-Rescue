@@ -7,6 +7,8 @@ import { LoginPage } from './pages/LoginPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { ShipmentsPage } from './pages/ShipmentsPage';
 import { ShipmentDetailPage } from './pages/ShipmentDetailPage';
+import { AnalyticsPage } from './pages/AnalyticsPage';
+import { SettingsPage } from './pages/SettingsPage';
 import { CustomerChatPage } from './pages/CustomerChatPage';
 
 export default function App() {
@@ -41,6 +43,8 @@ export default function App() {
                   <Route path="/" element={<DashboardPage />} />
                   <Route path="/shipments" element={<ShipmentsPage />} />
                   <Route path="/shipments/:awb" element={<ShipmentDetailPage />} />
+                  <Route path="/analytics" element={<AnalyticsPage />} />
+                  <Route path="/settings" element={<SettingsPage />} />
                   <Route path="*" element={<Navigate to="/" replace />} />
                 </Routes>
               </Layout>

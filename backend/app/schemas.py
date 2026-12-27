@@ -168,6 +168,11 @@ class CustomerChatStateOut(BaseModel):
 
 # --- Metrics ---
 class MetricsOut(BaseModel):
+    resolution_rate_percentage: float = 0.0
+    rto_rate_percentage: float = 0.0
+    ai_cost_per_conversation_inr: float | None = None
+    performance_by_language: list[dict] = []
+    performance_by_reason: list[dict] = []
     total_shipments: int
     demo_shipments: int
     tms_shipments: int

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 
@@ -9,6 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.database import SessionLocal, init_db
 from app.pii import install_pii_log_filter
+from app.services.dataset_seed import seed_from_pack
+from app.services.reminders import reminder_loop
+from app.routers import brands
 from app.routers import auth, chat, eval as eval_router, ops, webhooks
 from app.services.seed import seed_demo_shipments, seed_users
 
@@ -21,6 +25,11 @@ logging.basicConfig(
 install_pii_log_filter()
 logger = logging.getLogger("app.main")
 
+if settings.APP_ENV == "production" and (
+    len(settings.APP_SECRET_KEY) < 32 or settings.APP_SECRET_KEY.startswith(("dev-only", "change-this"))
+):
+    raise RuntimeError("Set APP_SECRET_KEY to a random value of at least 32 characters in production")
+
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
@@ -28,7 +37,7 @@ async def lifespan(_app: FastAPI):
     db = SessionLocal()
     try:
         seed_users(db)
-        if settings.SEED_DEMO_DATA:
+        if settings.SEED_DEMO_DATA and not await seed_from_pack(db):
             seed_demo_shipments(db)
     finally:
         db.close()
@@ -40,7 +49,9 @@ async def lifespan(_app: FastAPI):
         bool(settings.TMS_API_KEY),
         bool(settings.GEMINI_API_KEY),
     )
+    reminders = asyncio.create_task(reminder_loop())
     yield
+    reminders.cancel()
 
 
 app = FastAPI(
@@ -59,6 +70,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(brands.router)
 app.include_router(ops.router)
 app.include_router(chat.router)
 app.include_router(webhooks.router)

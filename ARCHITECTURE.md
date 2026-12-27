@@ -144,3 +144,7 @@ Per Karan's kick-off transcript, the TMS webhook can drop events. Therefore:
 - Password hashing uses stdlib `hashlib.pbkdf2_hmac('sha256', ..., 200_000)` with random per-user salt (zero native wheel fragility).
 - Token signing uses HMAC-SHA256 with constant-time comparison.
 - Single-reminder invariant and `STOP` opt-out invariant are enforced in the database layer AND orchestrator.
+
+## 6. Brand settings and reminders
+
+`app/brand.py` holds per-brand languages, slots, enabled options, reminder delay, escalation limit and opening messages (`/api/brands`, Admin writes). `services/reminders.py` checks each minute and sends at most one reminder per conversation, then the case sits in the ops queue. Trade-off: an in-process loop is simple but stops while a free host sleeps.

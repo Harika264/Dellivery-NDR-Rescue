@@ -201,6 +201,18 @@ TEMPLATES: dict[str, dict[str, str]] = {
         "hinglish": "Kripya apni preferred date ({valid_dates}) aur slot (subah, dopahar, ya shaam) share karein.",
         "ta": "தயவுசெய்து விருப்பமான தேதி ({valid_dates}) மற்றும் நேரத்தை (காலை, மதியம் அல்லது மாலை) தெரிவிக்கவும்.",
     },
+    "slot_unavailable": {
+        "en": "That time is not available for this order. Please choose from: {slots}.",
+        "hi": "इस ऑर्डर के लिए वह समय उपलब्ध नहीं है। कृपया इनमें से चुनें: {slots}।",
+        "hinglish": "Is order ke liye woh slot available nahi hai. Kripya inmein se chunein: {slots}.",
+        "ta": "இந்த ஆர்டருக்கு அந்த நேரம் கிடைக்கவில்லை. இவற்றில் ஒன்றைத் தேர்வு செய்யவும்: {slots}.",
+    },
+    "team_will_help": {
+        "en": "Our delivery team will take this up and help you.",
+        "hi": "हमारी डिलीवरी टीम इसे देखेगी और आपकी मदद करेगी।",
+        "hinglish": "Hamari delivery team ise dekhegi aur aapki madad karegi.",
+        "ta": "எங்கள் டெலிவரி குழு இதைக் கவனித்து உங்களுக்கு உதவும்.",
+    },
     "tms_error": {
         "en": "We saved your request, but the courier system is temporarily busy. Our operations team has been notified and will complete the update shortly.",
         "hi": "हमने आपका अनुरोध सहेज लिया है, लेकिन कूरियर सिस्टम अभी व्यस्त है। हमारी टीम को सूचित कर दिया गया है और वे इसे जल्द पूरा कर देंगे।",

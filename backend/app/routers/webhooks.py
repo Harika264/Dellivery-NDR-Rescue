@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+import hmac
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from app.agent.orchestrator import add_event
+from app.config import get_settings
 from app.database import get_db
 from app.services.sync import upsert_shipment_from_tms
 
@@ -21,6 +23,11 @@ async def receive_tms_webhook(request: Request, db: Session = Depends(get_db)) -
     Secondary ingestion accelerator for ndr.created webhook events.
     Note: Because TMS webhooks can drop events, paginated polling (/api/sync) remains primary.
     """
+    # Register the TMS webhook as .../api/webhooks/tms?token=<WEBHOOK_SECRET>. Unset = disabled.
+    secret = get_settings().WEBHOOK_SECRET
+    supplied = request.query_params.get("token", "")
+    if not secret or not hmac.compare_digest(supplied.encode(), secret.encode()):
+        raise HTTPException(status_code=401, detail="Invalid webhook token")
     try:
         payload = await request.json()
     except Exception:

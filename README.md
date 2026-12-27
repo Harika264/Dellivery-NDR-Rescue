@@ -6,6 +6,11 @@ Reaches customers through a WhatsApp-style web chat (without using WhatsApp bran
 
 ---
 
+## Live deployment
+
+- Console: https://dellivery-ndr-rescue-amber-seven.vercel.app
+- API health: https://dellivery-ndr-backend-yhmq.onrender.com/api/health
+
 ## Key Features
 
 - **Reusable TMS Client (`backend/app/tms_client.py`)**
@@ -59,7 +64,7 @@ Base URL: `https://d2fx6o52qv8n2b.cloudfront.net`
 - `POST /v1/shipments/{awb}/payment-mode`
 - `POST /v1/shipments/{awb}/rto`
 - `POST /v1/shipments/{awb}/opt-out`
-- `POST /v1/webhooks` (webhook receiver exposed at `POST /api/webhooks/tms`)
+- `POST /v1/webhooks` (register the receiver as `/api/webhooks/tms?token=<WEBHOOK_SECRET>`; it is disabled while the secret is unset)
 
 Never commit API keys! Generate your own sandbox tenant key with `POST /v1/sandbox/tenants {"name":"your-team"}` and store it only in `.env` / environment variables.
 
@@ -115,6 +120,10 @@ npm run build
 ```
 
 ---
+
+## Dataset
+
+Put `ndr_events.jsonl` and `sample_conversations.jsonl` from the pilot pack in `data/` (ignored by Git). The console seeds from `backend/app/data/demo_seed.json`; rebuild it with `python backend/scripts/build_demo_data.py`. Evaluation results are in [docs/evaluation_report.md](docs/evaluation_report.md).
 
 ## Test Logins (Demo Operations Console)
 

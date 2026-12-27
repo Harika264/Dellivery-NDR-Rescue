@@ -12,6 +12,7 @@ os.environ["GEMINI_API_KEY"] = ""
 os.environ["TMS_API_KEY"] = ""
 os.environ["ENABLE_EVAL_ENDPOINTS"] = "true"
 os.environ["SEED_DEMO_DATA"] = "true"
+os.environ["WEBHOOK_SECRET"] = "test-webhook-secret"
 
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402

@@ -4,7 +4,7 @@ This log documents both (a) AI models used inside the application runtime and (b
 
 ## 1. Runtime AI Architecture
 
-- **Primary LLM (optional via `GEMINI_API_KEY`):** Google Gemini API (`gemini-2.0-flash` default, configurable via `GEMINI_MODEL`).
+- **Primary LLM (optional via `GEMINI_API_KEY`):** Google Gemini API (`gemini-3.5-flash-lite` default, configurable via `GEMINI_MODEL`).
   - Called via HTTPS REST (`httpx`) only on ambiguous free-text turns after deterministic policy gates.
   - **PII protection:** All inputs pass through `backend/app/pii.py:mask_pii_for_llm()` before hitting Gemini (masks phones, emails, street address prefixes, known address lines, pincodes, and secrets/tokens).
   - **Cost tracking:** Every Gemini call writes token counts, latency, SHA-256 hash of masked prompt (never raw PII), and estimated INR cost into the `ai_usage_logs` table so the Operations Console reports real **AI cost per rescued shipment** (target < ₹10).
@@ -21,3 +21,8 @@ This log documents both (a) AI models used inside the application runtime and (b
   - Built the React + Vite + TypeScript + Tailwind CSS Operations Console and standalone Customer Rescue Chat UI.
   - Debugged Unicode word-boundary (`\b`) issues affecting Hindi/Tamil combining marks (`ँ`, `்`, `ி`, `ு`) discovered via the 300-case eval harness, and fixed Hinglish opt-out coverage (`CONV242`).
   - Enforced strict security hygiene: avoided executing destructive write probes against seeded sandbox shipments, removed hardcoded sandbox keys from commands/code, and stored all credentials solely in environment variables.
+
+## 3. Review pass (27 Dec 2026)
+
+- **Assistant:** Claude (Anthropic).
+- Reviewed the existing code, reproduced and fixed consent parsing, word-matching, access-control, opt-out and retired-model bugs, and added regression tests. No live TMS or Gemini calls were made.

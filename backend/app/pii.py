@@ -84,10 +84,14 @@ def mask_pii_for_llm(
     return masked
 
 
+_QUERY_SECRET_RE = re.compile(r"([?&](?:token|key)=)[^&\s\"]+")
+
+
 def sanitize_log_text(text: str) -> str:
     """Scrub phones, emails, tokens, and explicit address patterns from log messages."""
     if not text:
         return text
+    text = _QUERY_SECRET_RE.sub(r"\1[REDACTED]", text)
     cleaned = _SECRET_RE.sub(lambda m: f"{m.group(1)}[REDACTED]" if m.group(1) else "[REDACTED]", text)
     cleaned = _EMAIL_RE.sub("[EMAIL]", cleaned)
     cleaned = _PHONE_RE.sub("[PHONE]", cleaned)

@@ -119,7 +119,7 @@ async def classify_with_gemini(
         data = resp.json()
         usage = data.get("usageMetadata") or {}
         in_tok = int(usage.get("promptTokenCount") or 0)
-        out_tok = int(usage.get("candidatesTokenCount") or 0)
+        out_tok = int(usage.get("candidatesTokenCount") or 0) + int(usage.get("thoughtsTokenCount") or 0)
         log_ai_usage(
             db,
             conversation_id=conversation_id,

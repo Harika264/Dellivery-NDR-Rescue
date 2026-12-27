@@ -4,6 +4,8 @@ import {
   Package,
   MessageSquareText,
   LogOut,
+  BarChart3,
+  Settings,
   ShieldCheck,
   Menu,
   X,
@@ -21,6 +23,8 @@ interface LayoutProps {
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard },
   { to: '/shipments', label: 'Shipments', icon: Package },
+  { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/settings', label: 'Brand Settings', icon: Settings },
   { to: '/chat', label: 'Customer Chat', icon: MessageSquareText },
 ];
 

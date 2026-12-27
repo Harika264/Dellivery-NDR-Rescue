@@ -2,6 +2,8 @@
 
 Honest status tracker for India AI Open Round 2 — Dellivery NDR Rescue.
 
+**Open gaps (27 Dec 2026):** automatic polling and contact; TMS contract not checked against the live docs; Gemini path never run with a real key; time to resolve is empty for demo data; persistent database for hosting; deployment and production checks; demo script. "Complete" rows below describe code with offline tests only. Brand settings (`app/brand.py`), analytics and settings pages, and the 300-conversation report are now in.
+
 | ID | Requirement | Status | Implementation | Verification |
 | :--- | :--- | :--- | :--- | :--- |
 | M1 | Discovery document (`docs/discovery.md`) | **Complete** | `docs/discovery.md` | Verified against `client_brief.md`, `kickoff_transcript.md`, and 2,000-event pilot pack analysis |

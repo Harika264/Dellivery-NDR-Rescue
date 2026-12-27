@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Dellivery NDR Rescue"
     APP_ENV: str = "development"
     APP_SECRET_KEY: str = "dev-only-secret-change-in-production"
+    WEBHOOK_SECRET: str = ""
     DATABASE_URL: str = "sqlite:///./dellivery_ndr.db"
     CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
 
@@ -27,9 +28,9 @@ class Settings(BaseSettings):
     TMS_TIMEOUT_SECONDS: float = 20.0
 
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.0-flash"
-    GEMINI_INPUT_COST_INR_PER_1M: float = 8.5
-    GEMINI_OUTPUT_COST_INR_PER_1M: float = 34.0
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
+    GEMINI_INPUT_COST_INR_PER_1M: float = 25.5
+    GEMINI_OUTPUT_COST_INR_PER_1M: float = 212.5
     USD_TO_INR: float = 85.0
 
     DEMO_ADMIN_EMAIL: str = "ops@dellivery.demo"

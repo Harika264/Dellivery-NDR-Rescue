@@ -45,7 +45,8 @@ def compute_metrics(db: Session, *, data_source: str | None = None) -> dict:
     contact_pct = round((contacted / total) * 100.0, 1) if total else 0.0
 
     # AI usage costs
-    logs = db.query(AIUsageLog).all()
+    conversation_ids = {c.id for s in shipments for c in s.conversations}
+    logs = [l for l in db.query(AIUsageLog).all() if l.conversation_id in conversation_ids]
     total_cost_inr = round(sum(l.estimated_cost_inr for l in logs), 4)
     cost_per_rescued = round(total_cost_inr / rescued, 4) if rescued else None
     gemini_calls = sum(1 for l in logs if l.provider == "gemini")
@@ -58,7 +59,31 @@ def compute_metrics(db: Session, *, data_source: str | None = None) -> dict:
     convs = db.query(Conversation).all()
     by_language = [{"name": k, "value": v} for k, v in collections.Counter(c.language for c in convs).most_common()]
 
+    def performance(key):
+        groups = collections.defaultdict(list)
+        for s in shipments:
+            groups[key(s)].append(s)
+        out = []
+        for name, rows in sorted(groups.items()):
+            n_contacted = sum(1 for s in rows if s.contacted_at is not None)
+            n_rescued = sum(1 for s in rows if s.outcome_action in ("reattempt", "address_update", "prepaid"))
+            out.append({
+                "name": name, "total": len(rows), "contacted": n_contacted, "rescued": n_rescued,
+                "rto": sum(1 for s in rows if s.outcome_action == "rto"),
+                "rescue_percentage": round(100 * n_rescued / n_contacted, 1) if n_contacted else 0.0,
+            })
+        return out
+
+    def language_of(s):
+        latest = max(s.conversations, key=lambda c: c.created_at, default=None)
+        return latest.language if latest else "not contacted"
+
     return {
+        "resolution_rate_percentage": round(100 * resolved / contacted, 1) if contacted else 0.0,
+        "rto_rate_percentage": round(100 * rto / contacted, 1) if contacted else 0.0,
+        "ai_cost_per_conversation_inr": round(total_cost_inr / len(conversation_ids), 4) if conversation_ids else None,
+        "performance_by_language": performance(language_of),
+        "performance_by_reason": performance(lambda s: s.reason_code),
         "total_shipments": total,
         "demo_shipments": demo_count,
         "tms_shipments": tms_count,

@@ -8,6 +8,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from app.brand import get_brand_settings
 from app.agent.gemini import classify_with_gemini, log_ai_usage
 from app.agent.parser import (
     detect_intent_deterministic,
@@ -96,7 +97,17 @@ def start_conversation(
     preferred_language: str | None = None,
 ) -> tuple[Conversation, list[Message]]:
     """Create a conversation for an NDR shipment and send the localized opening message."""
-    lang = normalize_language(preferred_language or shipment.preferred_language or "en")
+    brand_cfg = get_brand_settings(db, shipment.brand)
+    lang = normalize_language(preferred_language or shipment.preferred_language or brand_cfg.default_language)
+    if lang not in brand_cfg.languages:
+        lang = brand_cfg.default_language
+    if shipment.opt_out:
+        # STOP is permanent: open an already-closed thread and send nothing.
+        conv = Conversation(shipment_awb=shipment.awb, status="opted_out", language=lang, source=source)
+        db.add(conv)
+        db.commit()
+        db.refresh(conv)
+        return conv, []
     conv = Conversation(
         shipment_awb=shipment.awb,
         status="active",
@@ -112,14 +123,14 @@ def start_conversation(
     db.refresh(conv)
 
     g_key = greeting_key_for_reason(shipment.reason_code)
-    opening_text = get_template(
-        g_key,
-        lang,
+    values = dict(
         name=shipment.customer_name.split()[0] if shipment.customer_name else "Customer",
         brand=shipment.brand,
         awb=shipment.awb,
         cod_amount=int(shipment.cod_amount) if shipment.cod_amount == int(shipment.cod_amount) else shipment.cod_amount,
     )
+    custom = brand_cfg.greetings.get(lang)
+    opening_text = custom.format(**values) if custom else get_template(g_key, lang, **values)
     msg = add_message(db, conv, "agent", opening_text, language=lang, intent="greeting")
     add_event(
         db,
@@ -470,6 +481,13 @@ async def handle_customer_message(
 
     intent = parsed.get("intent")
 
+    brand_cfg = get_brand_settings(db, shipment.brand)
+    disabled = (intent == "prepaid" and not brand_cfg.allow_prepaid) or (
+        intent == "address_update" and not brand_cfg.allow_address_change
+    )
+    if disabled:
+        return _hand_to_ops(db, conv, shipment, f"{intent} is not enabled for {shipment.brand}")
+
     # If we already have partial address state and user sent a follow-up pincode/landmark/line1
     if conv.partial_address_json and intent in ("address_update", "unclear"):
         return await _handle_address_turn(db, conv, shipment, clean_text, tms_client)
@@ -510,6 +528,10 @@ async def handle_customer_message(
             add_event(db, shipment.awb, "sunday_rejected", "Rejected Sunday re-attempt request per delivery rules.", actor="ai_agent")
             return [msg]
 
+        if slot is not None and slot not in brand_cfg.slots:
+            reply_text = get_template("slot_unavailable", lang, slots=", ".join(brand_cfg.slots))
+            return [add_message(db, conv, "agent", reply_text, language=lang, intent="slot_unavailable")]
+
         if day_offset is None or slot is None:
             reply_text = get_template("ask_slot_or_date", lang, valid_dates=_valid_dates_str(ref_date))
             msg = add_message(db, conv, "agent", reply_text, language=lang, intent="ask_slot_or_date")
@@ -543,10 +565,22 @@ async def handle_customer_message(
         msg = add_message(db, conv, "agent", reply_text, language=lang, intent="confirm_reattempt")
         return [msg]
 
-    # Unclear fallback — polite delivery redirect
+    # Unclear fallback: redirect, then hand over once the brand's limit is reached.
+    conv.redirect_count += 1
+    db.commit()
+    if conv.redirect_count >= brand_cfg.max_unclear_before_ops:
+        return _hand_to_ops(db, conv, shipment, "Agent could not understand the customer")
     reply_text = get_template("redirect", lang, brand=shipment.brand, awb=shipment.awb)
     msg = add_message(db, conv, "agent", reply_text, language=lang, intent="redirect")
     return [msg]
+
+
+def _hand_to_ops(db: Session, conv: Conversation, shipment: Shipment, why: str) -> list[Message]:
+    conv.status = shipment.status = "awaiting_ops"
+    db.commit()
+    add_event(db, shipment.awb, "escalated_to_ops", why)
+    text = get_template("team_will_help", conv.language)
+    return [add_message(db, conv, "agent", text, language=conv.language, intent="escalated")]
 
 
 async def _handle_stop(
@@ -558,11 +592,13 @@ async def _handle_stop(
     lang = conv.language
     is_real_tms = tms_client is not None and (shipment.data_source == "tms" or conv.source == "eval")
     idem_key = None
+    tms_failed = False
     if is_real_tms and tms_client is not None:
         try:
             res = await tms_client.opt_out(shipment.awb, db=db)
             idem_key = res.get("idempotency_key")
         except TMSClientError as exc:
+            tms_failed = True
             logger.error("TMS opt-out failed for awb=%s: %s", shipment.awb, exc)
 
     shipment.opt_out = True
@@ -581,7 +617,7 @@ async def _handle_stop(
         db,
         shipment.awb,
         "opted_out",
-        "Customer opted out (STOP). No further messages will be sent." + (" [TMS]" if is_real_tms else " [Demo]"),
+        "Customer opted out (STOP). No further messages will be sent." + (" [TMS write FAILED - retry needed]" if tms_failed else " [TMS]" if is_real_tms else " [Demo]"),
         actor="tms_sync" if is_real_tms else "ai_agent",
         metadata={"idempotency": idem_key},
     )

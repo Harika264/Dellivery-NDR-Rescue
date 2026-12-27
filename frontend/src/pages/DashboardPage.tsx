@@ -22,7 +22,7 @@ import {
   ArrowUpRight,
   AlertCircle,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, getStoredUser } from '../api';
 import type { Metrics } from '../types';
 import { MetricCard } from '../components/MetricCard';
 
@@ -95,6 +95,7 @@ export function DashboardPage() {
             <option value="tms">TMS Live Only</option>
             <option value="demo">Demo Seed Only</option>
           </select>
+          {getStoredUser()?.role === 'admin' && (
           <button
             onClick={handleSync}
             disabled={syncing}
@@ -103,6 +104,7 @@ export function DashboardPage() {
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
             {syncing ? 'Syncing TMS...' : 'Sync Open NDRs'}
           </button>
+          )}
         </div>
       </div>
 
@@ -169,7 +171,7 @@ export function DashboardPage() {
             <MetricCard
               label="Avg Time to Resolve"
               value={metrics.avg_time_to_resolve_minutes != null ? `${metrics.avg_time_to_resolve_minutes}m` : '—'}
-              sublabel={metrics.median_time_to_resolve_minutes != null ? `Median: ${metrics.median_time_to_resolve_minutes}m (goal <120m)` : 'No resolutions yet'}
+              sublabel={metrics.median_time_to_resolve_minutes != null ? `Median: ${metrics.median_time_to_resolve_minutes}m (goal <120m)` : 'No timed resolutions yet'}
               icon={<Clock className="h-5 w-5" />}
               accent="amber"
             />

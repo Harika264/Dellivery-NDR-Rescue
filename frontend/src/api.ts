@@ -1,4 +1,5 @@
 import type {
+  BrandSettings,
   AvailableChatShipment,
   Conversation,
   CustomerChatState,
@@ -57,7 +58,8 @@ async function request<T>(path: string, options: RequestInit = {}, auth = true):
     let msg = `Request failed (${resp.status})`;
     try {
       const err = await resp.json();
-      if (err?.detail) msg = String(err.detail);
+      if (Array.isArray(err?.detail)) msg = err.detail.map((d: { msg: string }) => d.msg).join('; ');
+      else if (err?.detail) msg = String(err.detail);
     } catch {
       // ignore
     }
@@ -78,6 +80,8 @@ export const api = {
     status?: string;
     data_source?: string;
     search?: string;
+    language?: string;
+    outcome?: string;
     page?: number;
     per_page?: number;
   }) => {
@@ -103,26 +107,28 @@ export const api = {
     request<{ sent: boolean; message: string; text?: string }>(`/api/shipments/${encodeURIComponent(awb)}/remind`, {
       method: 'POST',
     }),
+  brands: () => request<string[]>('/api/brands'),
+  brandSettings: (brand: string) => request<BrandSettings>(`/api/brands/${encodeURIComponent(brand)}`),
+  saveBrandSettings: (brand: string, body: BrandSettings) =>
+    request<BrandSettings>(`/api/brands/${encodeURIComponent(brand)}`, { method: 'PUT', body: JSON.stringify(body) }),
   syncTms: (maxPages = 2) =>
     request<{ synced_count: number; created_count: number; updated_count: number; message: string }>(
       `/api/sync?max_pages=${maxPages}`,
       { method: 'POST' },
     ),
 
-  // Customer chat endpoints (public)
-  availableChatShipments: () => request<AvailableChatShipment[]>('/api/chat/available-shipments', {}, false),
+  // Customer chat endpoints (public for demo shipments; staff token unlocks TMS ones)
+  availableChatShipments: () => request<AvailableChatShipment[]>('/api/chat/available-shipments'),
   startCustomerChat: (awb?: string, language?: string) =>
     request<CustomerChatState>(
       '/api/chat/start',
       { method: 'POST', body: JSON.stringify({ awb: awb || null, language: language || null }) },
-      false,
     ),
   getCustomerChat: (conversationId: string) =>
-    request<CustomerChatState>(`/api/chat/${encodeURIComponent(conversationId)}`, {}, false),
+    request<CustomerChatState>(`/api/chat/${encodeURIComponent(conversationId)}`),
   sendCustomerChatMessage: (conversationId: string, text: string) =>
     request<CustomerChatState>(
       `/api/chat/${encodeURIComponent(conversationId)}/messages`,
       { method: 'POST', body: JSON.stringify({ text }) },
-      false,
     ),
 };

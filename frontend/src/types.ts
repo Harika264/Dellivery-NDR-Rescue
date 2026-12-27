@@ -87,7 +87,32 @@ export interface ShipmentListResponse {
   per_page: number;
 }
 
+export interface Performance {
+  name: string;
+  total: number;
+  contacted: number;
+  rescued: number;
+  rto: number;
+  rescue_percentage: number;
+}
+
+export interface BrandSettings {
+  languages: string[];
+  default_language: string;
+  slots: string[];
+  allow_prepaid: boolean;
+  allow_address_change: boolean;
+  reminder_after_minutes: number;
+  max_unclear_before_ops: number;
+  greetings: Record<string, string>;
+}
+
 export interface Metrics {
+  resolution_rate_percentage: number;
+  rto_rate_percentage: number;
+  ai_cost_per_conversation_inr: number | null;
+  performance_by_language: Performance[];
+  performance_by_reason: Performance[];
   total_shipments: number;
   demo_shipments: number;
   tms_shipments: number;

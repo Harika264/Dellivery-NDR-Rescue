@@ -13,6 +13,8 @@ export function ShipmentsPage() {
   const [reason, setReason] = useState('');
   const [status, setStatus] = useState(searchParams.get('status') || '');
   const [source, setSource] = useState('');
+  const [language, setLanguage] = useState('');
+  const [outcome, setOutcome] = useState('');
   const [loading, setLoading] = useState(true);
 
   async function load() {
@@ -23,6 +25,8 @@ export function ShipmentsPage() {
         reason_code: reason || undefined,
         status: status || undefined,
         data_source: source || undefined,
+        language: language || undefined,
+        outcome: outcome || undefined,
         per_page: 50,
       });
       setItems(res.items);
@@ -35,7 +39,7 @@ export function ShipmentsPage() {
   useEffect(() => {
     const t = setTimeout(() => void load(), 150);
     return () => clearTimeout(t);
-  }, [search, reason, status, source]);
+  }, [search, reason, status, source, language, outcome]);
 
   return (
     <div className="space-y-5">
@@ -56,7 +60,7 @@ export function ShipmentsPage() {
       </div>
 
       {/* Filters bar */}
-      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs md:grid-cols-4">
+      <div className="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs md:grid-cols-3">
         <div className="relative md:col-span-1">
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
@@ -106,6 +110,24 @@ export function ShipmentsPage() {
           <option value="">All Data Sources</option>
           <option value="tms">TMS Live Only</option>
           <option value="demo">Demo Seed Only</option>
+        </select>
+        <select aria-label="Language" value={language} onChange={(e) => setLanguage(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
+          <option value="">All Languages</option>
+          <option value="en">English</option>
+          <option value="hi">Hindi</option>
+          <option value="hinglish">Hinglish</option>
+          <option value="ta">Tamil</option>
+        </select>
+        <select aria-label="Outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}
+          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">
+          <option value="">All Outcomes</option>
+          <option value="reattempt">Re-attempt</option>
+          <option value="address_update">Address corrected</option>
+          <option value="prepaid">Prepaid</option>
+          <option value="rto">RTO</option>
+          <option value="opt_out">Opted out</option>
+          <option value="close_politely">Closed politely</option>
         </select>
       </div>
 

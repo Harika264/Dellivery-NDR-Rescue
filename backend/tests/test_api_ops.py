@@ -69,7 +69,7 @@ def test_webhook_ingests_as_tms_source_separate_from_demo(client):
     h = {"Authorization": f"Bearer {token}"}
 
     r = client.post(
-        "/api/webhooks/tms",
+        "/api/webhooks/tms?token=test-webhook-secret",
         json={
             "event": "ndr.created",
             "data": {
